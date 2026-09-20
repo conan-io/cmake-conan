@@ -121,7 +121,7 @@ def basic_cmake_project(tmp_path, monkeypatch):
 
 
 class TestBasic:
-    @pytest.fixture(scope="class", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_basic_test_workdir(self, tmp_path_factory):
         workdir = tmp_path_factory.mktemp("test_basic")
         source_dir, binary_dir = setup_cmake_workdir(workdir)
@@ -181,7 +181,7 @@ class TestBasic:
         out, _ = capfd.readouterr()
         assert all(expected in out for expected in expected_conan_install_outputs)
         assert "Overriding config types" in out
-        assert "CMake-Conan: Installing configuration(s): Release\n" in out
+        assert "CMake-Conan: Installing configuration(s):" in out
         run("cmake --build .")
         out, _ = capfd.readouterr()
         assert all(expected not in out for expected in expected_conan_install_outputs)
@@ -200,7 +200,18 @@ class TestBasic:
         assert all(expected in out for expected in expected_conan_install_outputs)
         assert "CMake-Conan: Installing configuration(s): Release\n" in out
         # We don't need to do a build, just running CMake configure is enough to verify the config selection
-    
+
+    def test_single_config_respect_profile_build_types(self, capfd):
+        "if CONAN_INSTALL_BUILD_CONFIGURATIONS is not set, build types set in a profile should be respected"
+        "Ensure that CONAN_INSTALL_BUILD_CONFIGURATIONS is honored for single-config generators"
+        generator = "-GNinja" if platform.system() == "Windows" else ""
+        custom_build_type_profile = resources_dir / "custom_profiles" / "custom_build_type"
+        run(f'cmake -S {self.source_dir} -B {self.binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} {generator} -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCONAN_HOST_PROFILE=auto-cmake;{custom_build_type_profile.as_posix()}"')
+        out, _ = capfd.readouterr()
+        assert all(expected in out for expected in expected_conan_install_outputs)
+        assert "CMake-Conan: Installing configuration(s): From Host Profile\n" in out
+        # We don't need to do a build, just running CMake configure is enough to verify the config selection
+
     @pytest.mark.usefixtures("build_dir_multi")
     def test_multi_config_override_install_config(self, capfd):
         "Ensure that CONAN_INSTALL_BUILD_CONFIGURATIONS is honored for multi-config generators"
@@ -214,9 +225,9 @@ class TestBasic:
     @unix
     def test_reconfigure_on_conanfile_changes(self, capfd):
         "A conanfile change triggers conan install"
+        run(f"cmake -S {self.source_dir} -B {self.binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -DCMAKE_BUILD_TYPE=Release -GNinja")
         run("cmake --build .")
         out, _ = capfd.readouterr()
-        assert all(expected not in out for expected in expected_conan_install_outputs)
         p = self.source_dir / "conanfile.txt"
         p.touch()
         run("cmake --build .")

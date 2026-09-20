@@ -70,10 +70,14 @@ If you need to customize the profile, you can do so by modifying the value of `C
 * `-DCONAN_BUILD_PROFILE="/path/to/profile"`: alternatively, provide a path to a profile file that may be anywhere in the filesystem.
 * `-DCONAN_HOST_PROFILE="default;custom"`: semi-colon separated list of profiles. A compound profile will be used (see [docs](https://docs.conan.io/2.0/reference/commands/install.html#profiles-settings-options-conf)) - compunded from left to right, where right has the highest priority.
 
-Any `build_type` specified by a host profile is ignored.
 The `build_type` is handled separately, and the default behavior depends on the CMake generator used:
-* For single-configuration generators, `conan install` is executed once with `build_type` set to the `CMAKE_BUILD_TYPE`. The `CMAKE_BUILD_TYPE` must not be empty.
-* For multi-configuration generators, `conan install` is executed twice: once with `build_type` set to `Release`, and a second time with `build_type` set to `Debug`.
+* For single-configuration generators, `conan install` is executed once with the `build_type` for the project itself
+  set to the `CMAKE_BUILD_TYPE`. The `CMAKE_BUILD_TYPE` must not be empty.
+  The `build_type` specified by a host profile will be respected for dependencies unless overridden by
+  `CONAN_INSTALL_BUILD_CONFIGURATIONS`.
+  
+* For multi-configuration generators, any `build_type` set in a host profile is ignored.
+  `conan install` is executed twice: once with `build_type` set to `Release`, and a second time with `build_type` set to `Debug`.
 
 You can override the default build type(s) by setting the `CONAN_INSTALL_BUILD_CONFIGURATIONS` CMake variable to a list of build types.
 `conan install` will then be invoked once for each build type.
