@@ -4,6 +4,7 @@ import platform
 import re
 import shutil
 import subprocess
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
@@ -206,10 +207,16 @@ class TestBasic:
         "Ensure that CONAN_INSTALL_BUILD_CONFIGURATIONS is honored for single-config generators"
         generator = "-GNinja" if platform.system() == "Windows" else ""
         custom_build_type_profile = resources_dir / "custom_profiles" / "custom_build_type"
-        run(f'cmake -S {self.source_dir} -B {self.binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} {generator} -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCONAN_HOST_PROFILE=auto-cmake;{custom_build_type_profile.as_posix()}"')
+        project_build_type="RelWithDebInfo"
+        run(f'cmake -S {self.source_dir} -B {self.binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} {generator} -DCMAKE_BUILD_TYPE={project_build_type} "-DCONAN_HOST_PROFILE=auto-cmake;{custom_build_type_profile.as_posix()}"')
         out, _ = capfd.readouterr()
+
         assert all(expected in out for expected in expected_conan_install_outputs)
         assert "CMake-Conan: Installing configuration(s): From Host Profile\n" in out
+
+        generated_files = os.listdir(self.binary_dir / "conan")
+        assert any( fnmatch(filename, "*-minsizerel.cmake") for filename in generated_files)
+        assert any( fnmatch(filename, f"*-{project_build_type}-*".lower()) for filename in generated_files)
         # We don't need to do a build, just running CMake configure is enough to verify the config selection
 
     @pytest.mark.usefixtures("build_dir_multi")
