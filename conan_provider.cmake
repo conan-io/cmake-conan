@@ -575,7 +575,17 @@ endmacro()
 macro(conan_provide_dependency method package_name)
     set_property(GLOBAL PROPERTY CONAN_PROVIDE_DEPENDENCY_INVOKED TRUE)
     get_property(_conan_install_success GLOBAL PROPERTY CONAN_INSTALL_SUCCESS)
-    if(NOT _conan_install_success)
+    get_property(_conan_no_conanfile GLOBAL PROPERTY CONAN_NO_CONANFILE)
+    if(NOT _conan_install_success AND NOT _conan_no_conanfile AND NOT EXISTS "${CMAKE_SOURCE_DIR}/conanfile.py"
+       AND NOT EXISTS "${CMAKE_SOURCE_DIR}/conanfile.txt")
+        message(STATUS "CMake-Conan: No conanfile.py or conanfile.txt found in ${CMAKE_SOURCE_DIR}. "
+                       "Skipping 'conan install'; find_package() will use the default CMake search")
+        set_property(GLOBAL PROPERTY CONAN_NO_CONANFILE TRUE)
+        set(_conan_no_conanfile TRUE)
+    endif()
+    if(_conan_no_conanfile)
+        unset(_conan_install_success)
+    elseif(NOT _conan_install_success)
         find_program(CONAN_COMMAND "conan" REQUIRED)
         conan_get_version("${CONAN_COMMAND}" CONAN_CURRENT_VERSION)
         conan_version_check(MINIMUM ${CONAN_MINIMUM_VERSION} CURRENT ${CONAN_CURRENT_VERSION})
@@ -651,6 +661,13 @@ macro(conan_provide_dependency method package_name)
 
     get_property(_conan_generators_folder GLOBAL PROPERTY CONAN_GENERATORS_FOLDER)
 
+    if(_conan_no_conanfile)
+        # Nothing was installed by Conan: just use the default CMake behaviour
+        unset(_conan_no_conanfile)
+        find_package(${package_name} ${ARGN} BYPASS_PROVIDER)
+    else()
+    unset(_conan_no_conanfile)
+
     # Ensure that we consider Conan-provided packages ahead of any other,
     # irrespective of other settings that modify the search order or search paths
     # This follows the guidelines from the find_package documentation
@@ -677,6 +694,7 @@ macro(conan_provide_dependency method package_name)
         unset(_index)
         find_package(${package_name} ${ARGN} BYPASS_PROVIDER)
         list(REMOVE_ITEM CMAKE_MODULE_PATH "${_conan_generators_folder}")
+    endif()
     endif()
 endmacro()
 

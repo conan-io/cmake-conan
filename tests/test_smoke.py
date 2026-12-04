@@ -752,3 +752,24 @@ class TestTryCompile:
         run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider}')
         out, _ = capfd.readouterr()
         assert 'Performing Test HELLO_WORLD_CAN_COMPILE - Success' in out
+
+
+class TestNoConanfile:
+    def test_no_conanfile(self, capfd, tmp_path, monkeypatch):
+        """Without a conanfile the provider must not fail, just print an info message"""
+        source_dir = tmp_path / "src"
+        binary_dir = tmp_path / "build"
+        source_dir.mkdir()
+        binary_dir.mkdir()
+        (source_dir / "CMakeLists.txt").write_text(
+            "cmake_minimum_required(VERSION 3.24)\n"
+            "project(no_conanfile NONE)\n"
+            "find_package(Python3 QUIET)\n"
+            "find_package(Git QUIET)\n")
+        monkeypatch.chdir(binary_dir)
+        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider}')
+        out, err = capfd.readouterr()
+        assert 'CMake-Conan: No conanfile.py or conanfile.txt found' in out
+        assert out.count('No conanfile.py or conanfile.txt found') == 1
+        assert 'Installing dependencies with Conan' not in out
+        assert 'Generating done' in out
