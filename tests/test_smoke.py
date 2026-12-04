@@ -359,7 +359,9 @@ class TestGeneratedProfile:
         shutil.copytree(src_dir / 'tests' / 'resources' / 'autotools_dependency', source_dir, dirs_exist_ok=True)
         run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -DCMAKE_BUILD_TYPE=Release -G"{cmake_generator}"', check=False)
         out, err = capfd.readouterr()
-        assert "checking for g++... g++" in err, err
+        # Newer autoconf does not print "checking for g++" when CXX is given, so check the
+        # profile instead: a compiler inside the Xcode toolchain must not be propagated
+        assert not re.search(r"tools\.build:compiler_executables=.*\.xctoolchain", err), err
         assert "configure: error: C++ compiler cannot create executables" not in err
         assert "-- Generating done" in out
 
@@ -692,21 +694,21 @@ class TestMSVCArch:
     @windows
     def test_msvc_arm64(self, capfd, basic_cmake_project):
         source_dir, binary_dir = basic_cmake_project
-        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -G "Visual Studio 17 2022" -A ARM64')
+        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -G "Visual Studio 18 2026" -A ARM64')
         out, _ = capfd.readouterr()
         assert "arch=armv8" in out
 
     @windows
     def test_msvc_x86_64(self, capfd, basic_cmake_project):
         source_dir, binary_dir = basic_cmake_project
-        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -G "Visual Studio 17 2022" -A x64')
+        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -G "Visual Studio 18 2026" -A x64')
         out, _ = capfd.readouterr()
         assert "arch=x86_64" in out
 
     @windows
     def test_msvc_x86(self, capfd, basic_cmake_project):
         source_dir, binary_dir = basic_cmake_project
-        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -G "Visual Studio 17 2022" -A Win32')
+        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider} -G "Visual Studio 18 2026" -A Win32')
         out, _ = capfd.readouterr()
         assert "arch=x86" in out
 
@@ -752,3 +754,24 @@ class TestTryCompile:
         run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider}')
         out, _ = capfd.readouterr()
         assert 'Performing Test HELLO_WORLD_CAN_COMPILE - Success' in out
+
+
+class TestNoConanfile:
+    def test_no_conanfile(self, capfd, tmp_path, monkeypatch):
+        """Without a conanfile the provider must not fail, just print an info message"""
+        source_dir = tmp_path / "src"
+        binary_dir = tmp_path / "build"
+        source_dir.mkdir()
+        binary_dir.mkdir()
+        (source_dir / "CMakeLists.txt").write_text(
+            "cmake_minimum_required(VERSION 3.24)\n"
+            "project(no_conanfile NONE)\n"
+            "find_package(Python3 QUIET)\n"
+            "find_package(Git QUIET)\n")
+        monkeypatch.chdir(binary_dir)
+        run(f'cmake -S {source_dir} -B {binary_dir} -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES={conan_provider}')
+        out, err = capfd.readouterr()
+        assert 'CMake-Conan: No conanfile.py or conanfile.txt found' in out
+        assert out.count('No conanfile.py or conanfile.txt found') == 1
+        assert 'Installing dependencies with Conan' not in out
+        assert 'Generating done' in out

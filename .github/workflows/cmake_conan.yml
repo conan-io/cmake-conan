@@ -38,7 +38,7 @@ jobs:
       - name: Setup CMake and Ninja
         uses: lukka/get-cmake@latest
         with:
-          cmakeVersion: "~3.31.7"
+          cmakeVersion: "~4.2.0"
           ninjaVersion: "^1.11.1"
       - name: Run Tests
         run: pytest -rA -v
