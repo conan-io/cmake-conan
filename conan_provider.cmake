@@ -681,6 +681,16 @@ macro(conan_provide_dependency method package_name)
 endmacro()
 
 
+# Without a conanfile there is nothing for Conan to install: do not register the provider,
+# so find_package() uses the default CMake search
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/conanfile.py" AND NOT EXISTS "${CMAKE_SOURCE_DIR}/conanfile.txt")
+    message(STATUS "CMake-Conan: No conanfile.py or conanfile.txt found in ${CMAKE_SOURCE_DIR}. "
+                   "The Conan dependency provider is disabled and find_package() will use the default CMake search")
+    cmake_policy(POP)
+    return()
+endif()
+
+
 cmake_language(
     SET_DEPENDENCY_PROVIDER conan_provide_dependency
     SUPPORTED_METHODS FIND_PACKAGE
