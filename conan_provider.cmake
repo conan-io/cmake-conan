@@ -509,9 +509,15 @@ function(conan_install)
     message(STATUS "CMake-Conan: CONAN_GENERATORS_FOLDER=${conan_generators_folder}")
     set_property(GLOBAL PROPERTY CONAN_GENERATORS_FOLDER "${conan_generators_folder}")
     # reconfigure on conanfile changes
-    string(JSON conanfile GET "${conan_stdout}" graph nodes 0 label)
-    message(STATUS "CMake-Conan: CONANFILE=${CMAKE_SOURCE_DIR}/${conanfile}")
-    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/${conanfile}")
+    if(EXISTS "${CMAKE_SOURCE_DIR}/conanfile.py")
+        set(conanfile "${CMAKE_SOURCE_DIR}/conanfile.py")
+    elseif(EXISTS "${CMAKE_SOURCE_DIR}/conanfile.txt")
+        set(conanfile "${CMAKE_SOURCE_DIR}/conanfile.txt")
+    else()
+        message(FATAL_ERROR "CMake-Conan: no conanfile.py or conanfile.txt found in ${CMAKE_SOURCE_DIR}")
+    endif()
+    message(STATUS "CMake-Conan: CONANFILE=${conanfile}")
+    set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${conanfile}")
     # success
     set_property(GLOBAL PROPERTY CONAN_INSTALL_SUCCESS TRUE)
 
